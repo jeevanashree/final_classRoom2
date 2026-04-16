@@ -13,6 +13,14 @@ import Reports from "@/pages/Reports";
 import Query from "@/pages/Query";
 import NotFound from "@/pages/NotFound";
 import CompleteProfile from "@/pages/CompleteProfile";
+import CreateMeetingPage from "@/pages/CreateMeetingPage";
+import ManageMeetingsPage from "@/pages/ManageMeetingsPage";
+import JoinMeetingPage from "@/pages/JoinMeetingPage";
+import MeetingRoomPage from "@/pages/MeetingRoomPage";
+import DebugPage from "@/pages/DebugPage";
+import TeacherDashboardPage from "@/pages/TeacherDashboardPage";
+import TeacherMeetingRoomPage from "@/pages/TeacherMeetingRoomPage";
+import TestTeacherMeetingPage from "@/pages/TestTeacherMeetingPage";
 
 const queryClient = new QueryClient();
 
@@ -60,7 +68,39 @@ function AppRoutes() {
             path="/teacher/dashboard"
             element={
               <ProtectedRoute>
-                <Home />
+                <TeacherDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/create-meeting"
+            element={
+              <ProtectedRoute>
+                <CreateMeetingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/manage-meetings"
+            element={
+              <ProtectedRoute>
+                <ManageMeetingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/teacher/meeting/:meetingCode"
+            element={
+              <ProtectedRoute>
+                <TeacherMeetingRoomPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/meeting/:meetingCode"
+            element={
+              <ProtectedRoute>
+                <MeetingRoomPage />
               </ProtectedRoute>
             }
           />
@@ -73,11 +113,17 @@ function AppRoutes() {
             }
           />
           <Route
-            path="/meeting/:meetingId"
+            path="/student/join-meeting"
             element={
               <ProtectedRoute>
-                <MeetingRoom />
+                <JoinMeetingPage />
               </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/join-meeting"
+            element={
+              <JoinMeetingPage />
             }
           />
           <Route
@@ -85,6 +131,14 @@ function AppRoutes() {
             element={
               <ProtectedRoute>
                 <Reports />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/debug"
+            element={
+              <ProtectedRoute>
+                <DebugPage />
               </ProtectedRoute>
             }
           />

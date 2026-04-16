@@ -33,14 +33,33 @@ const Login = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await signIn(email, password);
-    setLoading(false);
-
-    if (error) {
-      toast({ title: "Login failed", description: error.message, variant: "destructive" });
-    } else {
-      setPendingRedirect(true);
+    
+    try {
+      // Single source of truth for auth state: AuthContext.signIn.
+      const { error } = await signIn(email, password);
+      
+      if (error) {
+        toast({ 
+          title: "Login failed", 
+          description: error.message, 
+          variant: "destructive" 
+        });
+      } else {
+        setPendingRedirect(true);
+        toast({ 
+          title: "Login successful", 
+          description: "Welcome back!" 
+        });
+      }
+    } catch (error) {
+      toast({ 
+        title: "Login failed", 
+        description: "An unexpected error occurred", 
+        variant: "destructive" 
+      });
     }
+    
+    setLoading(false);
   };
 
   return (

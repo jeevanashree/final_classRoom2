@@ -5,7 +5,35 @@ import { LogOut } from "lucide-react";
 const Navbar = () => {
   const { user, profile, signOut } = useAuth();
   const location = useLocation();
-  const links = [{ to: "/", label: "Home" }, ...(user ? [{ to: "/reports", label: "Reports" }, { to: "/query", label: "AI Query" }] : [])];
+  
+  const getLinks = () => {
+    const baseLinks = [{ to: "/", label: "Home" }];
+    
+    if (!user) return baseLinks;
+    
+    const userLinks = [{ to: "/reports", label: "Reports" }, { to: "/query", label: "AI Query" }];
+    
+    if (profile?.role === "teacher") {
+      return [
+        ...baseLinks,
+        { to: "/teacher/create-meeting", label: "Create Meeting" },
+        { to: "/teacher/manage-meetings", label: "Manage Meetings" },
+        ...userLinks
+      ];
+    }
+    
+    if (profile?.role === "student") {
+      return [
+        ...baseLinks,
+        { to: "/student/join-meeting", label: "Join Meeting" },
+        ...userLinks
+      ];
+    }
+    
+    return [...baseLinks, ...userLinks];
+  };
+  
+  const links = getLinks();
   const isActive = (path: string) => location.pathname === path;
 
   return (

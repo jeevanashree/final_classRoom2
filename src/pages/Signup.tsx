@@ -20,34 +20,57 @@ const Signup = () => {
       return;
     }
     setLoading(true);
-    const { error, profileError } = await signUp(email, password, displayName, role);
+    
+    try {
+      const { error, profileError } = await signUp(email, password, displayName, role);
 
-    if (error) {
-      setLoading(false);
-      toast({ title: "Signup failed", description: error.message, variant: "destructive" });
-    } else if (profileError) {
-      setLoading(false);
-      toast({
-        title: "Account created, profile setup failed",
-        description: profileError.message || "Please contact support or try logging in again.",
-        variant: "destructive",
-      });
-    } else {
-      const { error: signInError } = await signIn(email, password);
-      setLoading(false);
+      if (error) {
+        const errorMessage = error.message || "Failed to create account";
+        const alreadyRegistered = /already registered|already exists|user already/i.test(errorMessage);
 
-      if (signInError) {
+        if (alreadyRegistered) {
+          toast({
+            title: "Account already exists",
+            description: "Please sign in with this email.",
+          });
+          navigate("/login");
+        } else {
+          toast({ 
+            title: "Signup failed", 
+            description: errorMessage, 
+            variant: "destructive" 
+          });
+        }
+      } else if (profileError) {
         toast({
-          title: "Account created",
-          description: "Please sign in with your email and password.",
+          title: "Account created, profile setup failed",
+          description: profileError.message || "Please contact support or try logging in again.",
+          variant: "destructive",
         });
-        navigate("/login");
-        return;
-      }
+      } else {
+        const { error: signInError } = await signIn(email, password);
 
-      toast({ title: "Account created", description: "Welcome to Smart Classroom!" });
-      navigate(role === "teacher" ? "/teacher/dashboard" : "/student/dashboard");
+        if (signInError) {
+          toast({
+            title: "Account created",
+            description: "Please sign in with your email and password.",
+          });
+          navigate("/login");
+          return;
+        }
+
+        toast({ title: "Account created", description: "Welcome to Smart Classroom!" });
+        navigate(role === "teacher" ? "/teacher/dashboard" : "/student/dashboard");
+      }
+    } catch (error) {
+      toast({ 
+        title: "Signup failed", 
+        description: "An unexpected error occurred", 
+        variant: "destructive" 
+      });
     }
+    
+    setLoading(false);
   };
 
   return (

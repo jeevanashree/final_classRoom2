@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
+import { generateToken, verifyToken, getTokenFromStorage, setTokenToStorage, removeTokenFromStorage, isTokenExpired, refreshAccessToken } from "@/utils/jwt";
 
 interface Profile {
   id: string;
@@ -15,6 +16,7 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   profileLoading: boolean;
+  token: string | null;
   signUp: (
     email: string,
     password: string,
@@ -23,6 +25,8 @@ interface AuthContextType {
   ) => Promise<{ error: any; profileError: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
+  refreshToken: () => Promise<boolean>;
+  isAuthenticated: () => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(null);
 
   const buildProfileDefaults = (authUser: User) => {
     const metadata = (authUser.user_metadata ?? {}) as Record<string, unknown>;
@@ -49,6 +54,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   // Fetch profile for a given auth user; auto-heal missing profile rows.
+  const generateAndSetToken = async (authUser: User, userProfile: Profile) => {
+    const tokenPayload = {
+      userId: authUser.id,
+      email: authUser.email || '',
+      role: userProfile.role,
+      displayName: userProfile.display_name,
+    };
+    const jwtToken = await generateToken(tokenPayload);
+    setToken(jwtToken);
+    setTokenToStorage(jwtToken);
+  };
+
   const fetchProfile = async (authUser: User) => {
     setProfileLoading(true);
     try {
@@ -97,10 +114,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         setProfile(createdProfile as unknown as Profile);
+        await generateAndSetToken(authUser, createdProfile as unknown as Profile);
         return;
       }
 
       setProfile(data as unknown as Profile);
+      await generateAndSetToken(authUser, data as unknown as Profile);
     } catch (error) {
       // Catches unexpected runtime/network failures
       console.error("[AuthContext] Unexpected profile fetch error:", error);
@@ -111,6 +130,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    // Initialize JWT token from storage
+    const storedToken = getTokenFromStorage();
+    if (storedToken) {
+      if (isTokenExpired(storedToken)) {
+        removeTokenFromStorage();
+        setToken(null);
+      } else {
+        setToken(storedToken);
+      }
+    }
+
     // Listen for auth changes FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
@@ -123,6 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setProfile(null);
           setProfileLoading(false);
+          setToken(null);
+          removeTokenFromStorage();
         }
         setLoading(false);
       }
@@ -137,6 +169,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchProfile(session.user);
       } else {
         setProfileLoading(false);
+        setToken(null);
+        removeTokenFromStorage();
       }
       setLoading(false);
     });
@@ -196,11 +230,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setSession(null);
     setProfile(null);
+    setToken(null);
+    removeTokenFromStorage();
+  };
+
+  const refreshToken = async (): Promise<boolean> => {
+    if (!token) return false;
+    
+    const newToken = await refreshAccessToken(token);
+    if (newToken) {
+      setToken(newToken);
+      setTokenToStorage(newToken);
+      return true;
+    }
+    
+    // Token refresh failed, sign out
+    await signOut();
+    return false;
+  };
+
+  const isAuthenticated = (): boolean => {
+    return !!(user && session && token && !isTokenExpired(token));
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, session, profile, loading, profileLoading, signUp, signIn, signOut }}
+      value={{ 
+        user, 
+        session, 
+        profile, 
+        loading, 
+        profileLoading, 
+        token,
+        signUp, 
+        signIn, 
+        signOut, 
+        refreshToken, 
+        isAuthenticated 
+      }}
     >
       {children}
     </AuthContext.Provider>
